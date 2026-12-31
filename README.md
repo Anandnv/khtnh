@@ -22,6 +22,42 @@ Pharmacy PC ──┘                    │  paid/free tier as configured
 
 ---
 
+## Quick answer: where do I upload it, and who can access it?
+
+```
+GitHub repo  =  stores the CODE only (so you/team can download it) — it does NOT host the app online.
+Firebase     =  actually puts the app ONLINE (Hosting) + login (Auth) + database (Firestore).
+```
+
+**Host it on Firebase Hosting** (this repo is already configured for it):
+
+1. https://console.firebase.google.com → **Add project** (your own project).
+2. **Authentication → Sign-in method → Google** → enable.
+3. **Firestore Database → Create database** → production mode, default database.
+4. On your laptop (Node.js installed): clone this repo → `npm install` →
+   `cp .env.example .env.local` → paste your project's web config into
+   `.env.local` → `npx firebase login` → `npx firebase use --add` →
+   `npm run deploy`.
+5. Done — your app is online at **`https://<your-project-id>.web.app`**.
+   Share that link (bookmark / home-screen shortcut / printed QR code).
+   Optional later: attach your own domain (Phase 5).
+
+**Who can access it?** The link opens for anyone, but **only invited
+hospital staff can actually use it** — by design, because it holds patient
+records:
+
+- A person signs in with a **verified Google account**, and that email must
+  have been **invited by the admin first** (Admin → Staff Access & Roles →
+  invite email + role: Doctor / Reception / Pharmacy / Pharmacy In-Charge).
+- Each staff member then opens the same link from any device (reception PC,
+  doctor laptop/phone, pharmacy PC) and sees only their role's workspace.
+- Patients / the general public **cannot** log in or see any data. Do not
+  make patient data public.
+
+Detailed, phase-by-phase version follows below.
+
+---
+
 ## Step-by-step: make this webapp live
 
 ### Phase 0 — Prerequisites

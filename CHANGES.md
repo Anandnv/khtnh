@@ -22,6 +22,13 @@ Template for a new entry:
 
 ---
 
+## 31 Dec 2026 — 09:19 UTC (14:49 IST) — README: quick-answer hosting/access section
+- **Commit:** pushed with this entry (see git history for hash) — see commit subject at top of `git log`
+- **Author:** Arena agent (on behalf of Anandnv)
+- **Branch:** `arena/ac4ce02d-khtnh`
+- **Changes:** Added a short "Quick answer: where do I upload it, and who can access it?" section to `README.md` — GitHub stores code only, Firebase Hosting puts the app online (5-step deploy summary producing `https://<your-project-id>.web.app`), and access is staff-only by design (verified Google account + admin invite per role; patients/general public cannot log in). Full phase-by-phase guide unchanged below it.
+- **Verified:** docs-only change, links/claims match `firebase.json` + Phases 1–4; no code touched.
+
 ## 31 Dec 2026 — ~09:07–09:15 UTC (~14:37–14:45 IST) — Project documentation: FEATURES, README hospital rollout guide, CHANGES log
 - **Commit:** pushed with this entry (see git history for hash) — see commit subject at top of `git log`
 - **Author:** Arena agent (on behalf of Anandnv)
