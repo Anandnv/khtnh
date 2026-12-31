@@ -4,5 +4,11 @@ dist/
 coverage/
 .DS_Store
 *.log
+
+# Local env / Firebase CLI state (keep .env.example tracked)
 .env*
 !.env.example
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

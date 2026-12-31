@@ -21,7 +21,7 @@ export function TnhLogo({
       >
         {!imgFailed ? (
           <img
-            src="/assets/aistudio/tnh_logo_7e3abcdf.png"
+            src="/assets/tnh-logo.png"
             alt="Tirur Nursing Home Logo"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}

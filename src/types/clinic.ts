@@ -4,7 +4,13 @@ export type PrescriptionStatus = 'waiting_print' | 'printed' | 'dispensed';
 export type AuditEntityType = 'patient' | 'clinical_note' | 'prescription' | 'medicine' | 'staff';
 export type AuditAction = 'created' | 'updated' | 'signed' | 'printed' | 'dispensed' | 'role_assigned';
 
-export const ADMIN_EMAIL = 'anandnv.kh@gmail.com';
+// Clinic administrator. Override per-deployment with VITE_ADMIN_EMAIL.
+// IMPORTANT: this must match isAdmin() in firestore.rules — the rules
+// file has its own hard-coded copy because deployed rules cannot read
+// environment variables. Change it in both places together.
+export const ADMIN_EMAIL = (
+  import.meta.env.VITE_ADMIN_EMAIL || 'anandnv.kh@gmail.com'
+).toLowerCase();
 
 export const VALIDATION_LIMITS = {
   UHID_MIN: 2,
