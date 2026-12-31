@@ -1,0 +1,8 @@
+{
+  "name": "Remix TNH KH MEDICINE",
+  "description": "Independent clinic prescription and clinical notes workstation with UHID patient lookup, role-based access for doctors and pharmacy staff, printable prescriptions, and audit history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Authorized clinic staff profile with role and registration details.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["doctor", "pharmacy", "pharmacy_incharge", "reception"]
+        },
+        "registrationNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "registrationNumber", "isActive", "createdAt", "updatedAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Administrator-issued pre-authorization mapping a staff email to an exact clinic role.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["doctor", "pharmacy", "pharmacy_incharge", "reception"]
+        },
+        "registrationNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "invitedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "registrationNumber", "invitedByUid", "createdAt", "updatedAt"]
+    },
+    "Patient": {
+      "title": "Patient",
+      "description": "Minimal clinic patient record keyed by HMIS-issued UHID to prevent duplicates.",
+      "type": "object",
+      "properties": {
+        "uhid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "age": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["", "Female", "Male", "Other"]
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "registeredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uhid", "patientName", "age", "sex", "createdByUid", "createdByName", "createdAt", "updatedByUid", "updatedByName", "updatedAt"]
+    },
+    "ClinicalNote": {
+      "title": "ClinicalNote",
+      "description": "Dated clinical note stored strictly under a patient and accessible only to doctors.",
+      "type": "object",
+      "properties": {
+        "patientUhid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "visitAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "doctorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "doctorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "doctorRegNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "findings": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "plan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "followUpAdvice": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "editCount": {
+          "type": "number"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["patientUhid", "patientName", "visitAt", "doctorUid", "doctorName", "doctorRegNo", "findings", "plan", "followUpAdvice", "editCount", "createdByUid", "createdByName", "createdAt", "updatedByUid", "updatedByName", "updatedAt"]
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "Signed clinic prescription with structured medicines and dispensing status.",
+      "type": "object",
+      "properties": {
+        "patientUhid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "patientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "prescribedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "doctorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "doctorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "doctorRegNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "medicines": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting_print", "printed", "dispensed"]
+        },
+        "linkedNoteId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "signedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "signedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "signedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "printedByUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "printedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "printedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "dispensedByUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "dispensedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "dispensedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["patientUhid", "patientName", "prescribedAt", "doctorUid", "doctorName", "doctorRegNo", "medicines", "status", "linkedNoteId", "signedByUid", "signedByName", "signedAt", "printedByUid", "printedByName", "dispensedByUid", "dispensedByName", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit event recording who created or changed a record and when.",
+      "type": "object",
+      "properties": {
+        "entityType": {
+          "type": "string",
+          "enum": ["patient", "clinical_note", "prescription", "medicine", "staff"]
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "patientUhid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "action": {
+          "type": "string",
+          "enum": ["created", "updated", "signed", "printed", "dispensed", "role_assigned"]
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["doctor", "pharmacy", "pharmacy_incharge", "reception", "admin"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "changes": {
+          "type": "array"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["entityType", "entityId", "patientUhid", "action", "actorUid", "actorName", "actorRole", "summary", "changes", "timestamp"]
+    },
+    "MedicineCatalog": {
+      "title": "MedicineCatalog",
+      "description": "Clinic master medicine formulary managed by Pharmacy In-Charge.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "strength": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "dosageForm": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "defaultRoute": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "strength", "dosageForm", "defaultRoute", "isActive", "createdByUid", "createdByName", "createdAt", "updatedByUid", "updatedByName", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/staff/{uid}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Verified clinic staff profiles keyed by Firebase Auth UID."
+    },
+    "/staffInvites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Pre-approved staff email invites keyed by lowercase email address."
+    },
+    "/patients/{uhid}": {
+      "schema": { "$ref": "#/entities/Patient" },
+      "description": "Clinic patient master records keyed by HMIS-issued UHID to prevent duplicate records."
+    },
+    "/patients/{uhid}/clinicalNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ClinicalNote" },
+      "description": "Date-ordered clinical visit notes accessible exclusively to doctors."
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/Prescription" },
+      "description": "Signed clinic prescriptions with medicine schedule and print/dispense status."
+    },
+    "/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/MedicineCatalog" },
+      "description": "Clinic medicine master catalog managed exclusively by Pharmacy In-Charge."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit log of clinical, pharmacy, and medicine catalog actions."
+    }
+  }
+}

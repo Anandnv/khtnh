@@ -1,0 +1,475 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Helpers & Identity Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUhid(uhid) {
+      return uhid is string && uhid.size() >= 2 && uhid.size() <= 40 && uhid.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 200 && email.matches('^[^/]+@[^/]+\\.[^/]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'anandnv.kh@gmail.com';
+    }
+
+    function staffPath(uid) {
+      return /databases/$(database)/documents/staff/$(uid);
+    }
+
+    function hasStaffRecord() {
+      return exists(staffPath(request.auth.uid));
+    }
+
+    function staffData() {
+      return get(staffPath(request.auth.uid)).data;
+    }
+
+    function isDoctor() {
+      return isVerifiedUser() && hasStaffRecord() && staffData().isActive == true && staffData().role == 'doctor';
+    }
+
+    function isPharmacy() {
+      return isVerifiedUser() && hasStaffRecord() && staffData().isActive == true && staffData().role == 'pharmacy';
+    }
+
+    function isPharmacyInCharge() {
+      return isVerifiedUser() && hasStaffRecord() && staffData().isActive == true && staffData().role == 'pharmacy_incharge';
+    }
+
+    function isAnyPharmacy() {
+      return isPharmacy() || isPharmacyInCharge();
+    }
+
+    function isReception() {
+      return isVerifiedUser() && hasStaffRecord() && staffData().isActive == true && staffData().role == 'reception';
+    }
+
+    function isActiveStaff() {
+      return isVerifiedUser() && hasStaffRecord() && staffData().isActive == true && (staffData().role == 'doctor' || staffData().role == 'pharmacy' || staffData().role == 'pharmacy_incharge' || staffData().role == 'reception');
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidStaffMember(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'registrationNumber', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'registrationNumber', 'isActive', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && isValidEmail(data.email)
+        && data.role is string && data.role in ['doctor', 'pharmacy', 'pharmacy_incharge', 'reception']
+        && data.registrationNumber is string && data.registrationNumber.size() <= 64
+        && (data.role != 'doctor' || data.registrationNumber.size() >= 2)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffInvite(data, inviteEmail) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'registrationNumber', 'invitedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'registrationNumber', 'invitedByUid', 'createdAt', 'updatedAt'])
+        && isValidEmail(data.email) && data.email == inviteEmail
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && data.role is string && data.role in ['doctor', 'pharmacy', 'pharmacy_incharge', 'reception']
+        && data.registrationNumber is string && data.registrationNumber.size() <= 64
+        && (data.role != 'doctor' || data.registrationNumber.size() >= 2)
+        && data.invitedByUid is string && isValidId(data.invitedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPatient(data, uhid) {
+      return data.keys().hasAll(['uhid', 'patientName', 'age', 'sex', 'createdByUid', 'createdByName', 'createdAt', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.keys().hasOnly(['uhid', 'patientName', 'age', 'sex', 'mobileNumber', 'registeredAt', 'createdByUid', 'createdByName', 'createdAt', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.uhid is string && data.uhid == uhid && isValidUhid(data.uhid)
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 140
+        && data.age is string && data.age.size() <= 24
+        && data.sex is string && data.sex in ['', 'Female', 'Male', 'Other']
+        && (!('mobileNumber' in data) || (data.mobileNumber is string && data.mobileNumber.size() <= 24))
+        && (!('registeredAt' in data) || data.registeredAt is timestamp)
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 2 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 2 && data.updatedByName.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClinicalNote(data, uhid) {
+      return data.keys().hasAll(['patientUhid', 'patientName', 'visitAt', 'doctorUid', 'doctorName', 'doctorRegNo', 'findings', 'plan', 'followUpAdvice', 'editCount', 'createdByUid', 'createdByName', 'createdAt', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.keys().hasOnly(['patientUhid', 'patientName', 'visitAt', 'doctorUid', 'doctorName', 'doctorRegNo', 'findings', 'plan', 'followUpAdvice', 'editCount', 'createdByUid', 'createdByName', 'createdAt', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.patientUhid is string && data.patientUhid == uhid && isValidUhid(data.patientUhid)
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 140
+        && data.visitAt is timestamp
+        && data.doctorUid is string && isValidId(data.doctorUid)
+        && data.doctorName is string && data.doctorName.size() >= 2 && data.doctorName.size() <= 120
+        && data.doctorRegNo is string && data.doctorRegNo.size() >= 1 && data.doctorRegNo.size() <= 64
+        && data.findings is string && data.findings.size() >= 1 && data.findings.size() <= 4000
+        && data.plan is string && data.plan.size() >= 1 && data.plan.size() <= 4000
+        && data.followUpAdvice is string && data.followUpAdvice.size() <= 2000
+        && data.editCount is number && data.editCount >= 0 && data.editCount <= 1000
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 2 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 2 && data.updatedByName.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicineItem(item) {
+      return item is map
+        && item.keys().hasAll(['name', 'strength', 'dosageForm', 'dose', 'route', 'frequency', 'duration', 'quantity', 'instructions'])
+        && item.keys().hasOnly(['name', 'strength', 'dosageForm', 'dose', 'route', 'frequency', 'duration', 'quantity', 'instructions'])
+        && item.name is string && item.name.size() >= 1 && item.name.size() <= 160
+        && item.strength is string && item.strength.size() >= 1 && item.strength.size() <= 80
+        && item.dosageForm is string && item.dosageForm.size() >= 1 && item.dosageForm.size() <= 60
+        && item.dose is string && item.dose.size() >= 1 && item.dose.size() <= 80
+        && item.route is string && item.route.size() >= 1 && item.route.size() <= 60
+        && item.frequency is string && item.frequency.size() >= 1 && item.frequency.size() <= 80
+        && item.duration is string && item.duration.size() >= 1 && item.duration.size() <= 80
+        && item.quantity is string && item.quantity.size() >= 1 && item.quantity.size() <= 60
+        && item.instructions is string && item.instructions.size() <= 300;
+    }
+
+    function isValidPrescription(data) {
+      return data.keys().hasAll(['patientUhid', 'patientName', 'prescribedAt', 'doctorUid', 'doctorName', 'doctorRegNo', 'medicines', 'status', 'linkedNoteId', 'signedByUid', 'signedByName', 'signedAt', 'printedByUid', 'printedByName', 'dispensedByUid', 'dispensedByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['patientUhid', 'patientName', 'prescribedAt', 'doctorUid', 'doctorName', 'doctorRegNo', 'medicines', 'status', 'linkedNoteId', 'signedByUid', 'signedByName', 'signedAt', 'printedByUid', 'printedByName', 'printedAt', 'dispensedByUid', 'dispensedByName', 'dispensedAt', 'createdAt', 'updatedAt'])
+        && isValidUhid(data.patientUhid)
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 140
+        && data.prescribedAt is timestamp
+        && data.doctorUid is string && isValidId(data.doctorUid)
+        && data.doctorName is string && data.doctorName.size() >= 2 && data.doctorName.size() <= 120
+        && data.doctorRegNo is string && data.doctorRegNo.size() >= 1 && data.doctorRegNo.size() <= 64
+        && data.medicines is list && data.medicines.size() >= 1 && data.medicines.size() <= 20
+        && isValidMedicineItem(data.medicines[0])
+        && data.status is string && data.status in ['waiting_print', 'printed', 'dispensed']
+        && data.linkedNoteId is string && data.linkedNoteId.size() <= 128
+        && data.signedByUid is string && isValidId(data.signedByUid)
+        && data.signedByName is string && data.signedByName.size() >= 2 && data.signedByName.size() <= 120
+        && data.signedAt is timestamp
+        && data.printedByUid is string && data.printedByUid.size() <= 128
+        && data.printedByName is string && data.printedByName.size() <= 120
+        && (!('printedAt' in data) || data.printedAt is timestamp)
+        && data.dispensedByUid is string && data.dispensedByUid.size() <= 128
+        && data.dispensedByName is string && data.dispensedByName.size() <= 120
+        && (!('dispensedAt' in data) || data.dispensedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicineCatalogItem(data, medicineId) {
+      return data.keys().hasAll(['id', 'name', 'strength', 'dosageForm', 'defaultRoute', 'isActive', 'createdByUid', 'createdByName', 'createdAt', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'strength', 'dosageForm', 'defaultRoute', 'isActive', 'createdByUid', 'createdByName', 'createdAt', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.id is string && data.id == medicineId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.strength is string && data.strength.size() <= 80
+        && data.dosageForm is string && data.dosageForm.size() <= 60
+        && data.defaultRoute is string && data.defaultRoute.size() <= 60
+        && data.isActive is bool
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 2 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedByUid is string && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 2 && data.updatedByName.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['entityType', 'entityId', 'patientUhid', 'action', 'actorUid', 'actorName', 'actorRole', 'summary', 'changes', 'timestamp'])
+        && data.keys().hasOnly(['entityType', 'entityId', 'patientUhid', 'action', 'actorUid', 'actorName', 'actorRole', 'summary', 'changes', 'timestamp'])
+        && data.entityType is string && data.entityType in ['patient', 'clinical_note', 'prescription', 'medicine', 'staff']
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.patientUhid is string && data.patientUhid.size() <= 40
+        && data.action is string && data.action in ['created', 'updated', 'signed', 'printed', 'dispensed', 'role_assigned']
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 120
+        && data.actorRole is string && data.actorRole in ['doctor', 'pharmacy', 'pharmacy_incharge', 'reception', 'admin']
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.changes is list && data.changes.size() <= 20
+        && (data.changes.size() == 0 || (data.changes[0] is string && data.changes[0].size() <= 200))
+        && data.timestamp is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. Staff Directory (/staff/{uid})
+    match /staff/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidStaffMember(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth.uid == uid
+            && incoming().email == request.auth.token.email.lower()
+            && exists(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower()))
+            && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.role == incoming().role
+            && get(/databases/$(database)/documents/staffInvites/$(request.auth.token.email.lower())).data.registrationNumber == incoming().registrationNumber
+            && incoming().isActive == true
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidStaffMember(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'registrationNumber', 'isActive', 'updatedAt']))
+          || (request.auth.uid == uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Staff Invites (/staffInvites/{inviteEmail})
+    match /staffInvites/{inviteEmail} {
+      allow get: if isValidEmail(inviteEmail) && isVerifiedUser() && (isAdmin() || request.auth.token.email.lower() == inviteEmail);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidEmail(inviteEmail)
+        && isValidStaffInvite(incoming(), inviteEmail)
+        && incoming().invitedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidEmail(inviteEmail)
+        && isValidStaffInvite(incoming(), inviteEmail)
+        && incoming().email == existing().email
+        && incoming().invitedByUid == existing().invitedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'registrationNumber', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidEmail(inviteEmail);
+    }
+
+    // 3. Patients (/patients/{uhid}) — Keyed by UHID to prevent duplicate records
+    match /patients/{uhid} {
+      allow get: if isValidUhid(uhid) && (isDoctor() || isReception() || isAdmin());
+      allow list: if isDoctor() || isReception() || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidUhid(uhid)
+        && isValidPatient(incoming(), uhid)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isDoctor() || isReception() || isAdmin());
+
+      allow update: if isVerifiedUser()
+        && isValidUhid(uhid)
+        && isValidPatient(incoming(), uhid)
+        && (isDoctor() || isReception() || isAdmin())
+        && incoming().uhid == existing().uhid
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByName == existing().createdByName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['patientName', 'age', 'sex', 'mobileNumber', 'registeredAt', 'updatedByUid', 'updatedByName', 'updatedAt']);
+
+      allow delete: if false;
+
+      // 4. Clinical Notes (/patients/{uhid}/clinicalNotes/{noteId})
+      // Strictly Doctor-only; Pharmacy users are denied all read and write access.
+      match /clinicalNotes/{noteId} {
+        allow get: if isValidUhid(uhid) && isValidId(noteId) && isDoctor() && exists(/databases/$(database)/documents/patients/$(uhid));
+        allow list: if isValidUhid(uhid) && isDoctor() && exists(/databases/$(database)/documents/patients/$(uhid));
+
+        allow create: if isVerifiedUser()
+          && isValidUhid(uhid)
+          && isValidId(noteId)
+          && isValidClinicalNote(incoming(), uhid)
+          && incoming().doctorUid == request.auth.uid
+          && incoming().createdByUid == request.auth.uid
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().editCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isDoctor()
+          && exists(/databases/$(database)/documents/patients/$(uhid));
+
+        allow update: if isVerifiedUser()
+          && isValidUhid(uhid)
+          && isValidId(noteId)
+          && isValidClinicalNote(incoming(), uhid)
+          && isDoctor()
+          && exists(/databases/$(database)/documents/patients/$(uhid))
+          && incoming().patientUhid == existing().patientUhid
+          && incoming().doctorUid == existing().doctorUid
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdByName == existing().createdByName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && incoming().editCount == existing().editCount + 1
+          && incoming().diff(existing()).affectedKeys().hasOnly(['visitAt', 'findings', 'plan', 'followUpAdvice', 'editCount', 'updatedByUid', 'updatedByName', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    // 5. Prescriptions (/prescriptions/{prescriptionId})
+    match /prescriptions/{prescriptionId} {
+      allow get: if isValidId(prescriptionId) && (isDoctor() || isAnyPharmacy() || isAdmin());
+      allow list: if isDoctor() || isAnyPharmacy() || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(prescriptionId)
+        && isValidPrescription(incoming())
+        && incoming().doctorUid == request.auth.uid
+        && incoming().signedByUid == request.auth.uid
+        && incoming().status == 'waiting_print'
+        && incoming().signedAt == request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isDoctor()
+        && exists(/databases/$(database)/documents/patients/$(incoming().patientUhid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(prescriptionId)
+        && isValidPrescription(incoming())
+        && existing().status != 'dispensed'
+        && incoming().patientUhid == existing().patientUhid
+        && incoming().patientName == existing().patientName
+        && incoming().doctorUid == existing().doctorUid
+        && incoming().doctorName == existing().doctorName
+        && incoming().doctorRegNo == existing().doctorRegNo
+        && incoming().signedByUid == existing().signedByUid
+        && incoming().signedByName == existing().signedByName
+        && incoming().signedAt == existing().signedAt
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Pharmacy marks prescription printed
+          (
+            isAnyPharmacy()
+            && existing().status == 'waiting_print'
+            && incoming().status == 'printed'
+            && incoming().printedByUid == request.auth.uid
+            && incoming().printedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'printedByUid', 'printedByName', 'printedAt', 'updatedAt'])
+          )
+          // Action: Pharmacy marks prescription dispensed (without altering printed metadata)
+          || (
+            isAnyPharmacy()
+            && (existing().status == 'waiting_print' || existing().status == 'printed')
+            && incoming().status == 'dispensed'
+            && incoming().dispensedByUid == request.auth.uid
+            && incoming().dispensedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dispensedByUid', 'dispensedByName', 'dispensedAt', 'updatedAt'])
+          )
+          // Action: Prescribing Doctor edits waiting prescription prior to printing/dispensing
+          || (
+            isDoctor()
+            && existing().status == 'waiting_print'
+            && incoming().status == 'waiting_print'
+            && existing().doctorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['medicines', 'prescribedAt', 'linkedNoteId', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 6. Medicine Catalog (/medicines/{medicineId}) — Managed exclusively by Pharmacy In-Charge
+    match /medicines/{medicineId} {
+      allow get: if isValidId(medicineId) && (isDoctor() || isAnyPharmacy() || isAdmin());
+      allow list: if isDoctor() || isAnyPharmacy() || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(medicineId)
+        && isValidMedicineCatalogItem(incoming(), medicineId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isPharmacyInCharge() || isAdmin());
+
+      allow update: if isVerifiedUser()
+        && isValidId(medicineId)
+        && isValidMedicineCatalogItem(incoming(), medicineId)
+        && (isPharmacyInCharge() || isAdmin())
+        && incoming().id == existing().id
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByName == existing().createdByName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'strength', 'dosageForm', 'defaultRoute', 'isActive', 'updatedByUid', 'updatedByName', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 7. Audit Logs (/auditLogs/{logId}) — Append-only
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && (
+        isDoctor()
+        || isAdmin()
+        || (isAnyPharmacy() && resource.data.entityType in ['patient', 'prescription', 'medicine'])
+        || (isReception() && resource.data.entityType == 'patient')
+      );
+      allow list: if isDoctor()
+        || isAdmin()
+        || (isAnyPharmacy() && resource.data.entityType in ['patient', 'prescription', 'medicine'])
+        || (isReception() && resource.data.entityType == 'patient');
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().timestamp == request.time
+        && (isActiveStaff() || isAdmin())
+        && (incoming().entityType != 'clinical_note' || isDoctor())
+        && (!isReception() || isAdmin() || incoming().entityType == 'patient')
+        && (!isAnyPharmacy() || isAdmin() || incoming().entityType in ['patient', 'prescription', 'medicine']);
+
+      allow update, delete: if false;
+    }
+  }
+}
